@@ -1119,6 +1119,14 @@ address {
   bottom: 30px;
 }
 
+/* com o botão flutuante do WhatsApp na tela (tablet e computador), o "Arraste para girar"
+   termina antes dele — mesma folga do endereço do hero */
+@media (min-width: 861px) {
+  .viewer__hint {
+    right: max(34px, 108px - max(var(--gutter), (100vw - var(--max)) / 2));
+  }
+}
+
 .viewer__hint .icon {
   width: 16px;
   height: 16px;
