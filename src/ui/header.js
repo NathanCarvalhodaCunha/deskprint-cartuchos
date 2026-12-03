@@ -4,6 +4,7 @@ export function initHeader() {
   const progress = document.querySelector('[data-progress]');
   const actionbar = document.querySelector('[data-actionbar]');
   const hero = document.querySelector('[data-hero]');
+  const waFloat = document.querySelector('.wa-float');
 
   // a barra de ação (celular) sai de cena quando os botões de contato da própria página estão visíveis
   const covering = new Set();
@@ -17,6 +18,8 @@ export function initHeader() {
     progress.style.setProperty('--progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
     if (actionbar && hero)
       actionbar.classList.toggle('is-visible', y > hero.offsetHeight * 0.7 && covering.size === 0);
+    // o WhatsApp flutuante sai de cena onde a página já mostra os botões de contato
+    if (waFloat) waFloat.classList.toggle('is-hidden', covering.size > 0);
   };
 
   if (actionbar) {

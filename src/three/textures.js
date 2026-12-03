@@ -4,39 +4,46 @@ export const FONT_DISPLAY = '"Manrope Variable", "Manrope", system-ui, sans-seri
 export const FONT_MONO = FONT_DISPLAY;
 
 /* ---------------------------------------------------------
-   Logo da loja (redesenhado da fachada) para usar nas texturas
+   Monograma "dP" da loja (logo oficial, vetorizado) para usar nas texturas 3D
    --------------------------------------------------------- */
-let LOGO = null;
+let LOGO = null; // dP completo: borda preta + branco
+let LOGO_W = null; // só as partes brancas (para tingir, ex.: estêncil da serigrafia)
 let logoPromise = null;
-const LOGO_ASPECT = 516 / 169;
+let LOGO_ASPECT = 1552 / 1060;
 
-/** Carrega o logo SVG uma vez; resolve com a imagem (ou null se falhar). */
+const loadImg = (name) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `${import.meta.env.BASE_URL}${name}`;
+  });
+
+/** Carrega o monograma uma vez; resolve com a imagem (ou null se falhar). */
 export function loadLogo() {
   if (!logoPromise) {
-    logoPromise = new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        LOGO = img;
-        resolve(img);
-      };
-      img.onerror = () => resolve(null);
-      img.src = `${import.meta.env.BASE_URL}logo-deskprint.svg`;
+    logoPromise = Promise.all([loadImg('dp-mark.svg'), loadImg('dp-mark-white.svg')]).then(([full, whiteOnly]) => {
+      LOGO = full;
+      LOGO_W = whiteOnly;
+      if (full && full.naturalWidth && full.naturalHeight) LOGO_ASPECT = full.naturalWidth / full.naturalHeight;
+      return full;
     });
   }
   return logoPromise;
 }
 
-/** Desenha o logo com altura h (opcionalmente numa cor só). Devolve a largura usada, ou 0. */
+/** Desenha o dP com altura h (opcionalmente numa cor só). Devolve a largura usada, ou 0. */
 function drawLogo(g, x, y, h, { tint = null } = {}) {
-  if (!LOGO) return 0;
+  const src = tint ? LOGO_W || LOGO : LOGO;
+  if (!src) return 0;
   const w = h * LOGO_ASPECT;
   if (!tint) {
-    g.drawImage(LOGO, x, y, w, h);
+    g.drawImage(src, x, y, w, h);
     return w;
   }
   const off = makeCanvas(Math.ceil(w), Math.ceil(h));
   const o = off.getContext('2d');
-  o.drawImage(LOGO, 0, 0, w, h);
+  o.drawImage(src, 0, 0, w, h);
   o.globalCompositeOperation = 'source-in';
   o.fillStyle = tint;
   o.fillRect(0, 0, off.width, off.height);
@@ -185,7 +192,7 @@ export function drawPaper(canvas) {
 
   // cabeçalho: o logo da loja (ou a marca provisória, se o logo ainda não carregou)
   g.textBaseline = 'alphabetic';
-  if (!drawLogo(g, M - 8, 86, 104)) {
+  if (!drawLogo(g, M - 6, 78, 116)) {
     drawMark(g, M - 4, 112, 72, { stroke: '#0b0f14', paper: INK.c, lw: 2.4 });
     g.fillStyle = '#0b0f14';
     g.font = `800 64px ${FONT_DISPLAY}`;
@@ -334,7 +341,7 @@ export function drawScreen(canvas, mode, progress = 0) {
 
   g.textBaseline = 'alphabetic';
   if (mode === 'boot') {
-    const lh = 128;
+    const lh = 170;
     if (!drawLogo(g, W / 2 - (lh * LOGO_ASPECT) / 2, H / 2 - lh / 2, lh)) {
       drawMark(g, W / 2 - 60, 46, 120, { stroke: '#eaf6ff', paper: '#4aa8d8', lw: 2.2 });
       g.fillStyle = '#eaf6ff';
@@ -399,9 +406,9 @@ export function drawScreen(canvas, mode, progress = 0) {
 export function brandTexture(text = 'DESK PRINT', { w = 512, h = 96, size = 54, color = '#ffffff' } = {}) {
   const c = makeCanvas(w, h);
   const g = c.getContext('2d');
-  // o logo gravado numa cor só (como serigrafia no plástico)
-  const lh = h * 0.92;
-  if (drawLogo(g, (w - lh * LOGO_ASPECT) / 2, (h - lh) / 2, lh, { tint: color })) return c;
+  // o monograma dP aplicado no plástico
+  const lh = h * 0.94;
+  if (drawLogo(g, (w - lh * LOGO_ASPECT) / 2, (h - lh) / 2, lh)) return c;
   g.fillStyle = color;
   g.font = `700 ${size}px ${FONT_DISPLAY}`;
   setSpacing(g, 8);
@@ -445,7 +452,7 @@ export function cartridgeLabel(kind = 'black') {
     });
   }
 
-  if (!drawLogo(g, 34, 40, 78)) {
+  if (!drawLogo(g, 34, 34, 92)) {
     drawMark(g, 40, 50, 64, { stroke: dark ? '#eef3f8' : '#0d1117', paper: '#4aa8d8', lw: 2.4 });
     g.fillStyle = dark ? '#eef3f8' : '#0d1117';
     g.font = `700 34px ${FONT_DISPLAY}`;
@@ -539,7 +546,7 @@ export function screenMeshTexture() {
     // emulsão azul com o logo da loja vazado no estêncil
     g.fillStyle = '#1f47c4';
     g.fillRect(0, 0, W, H);
-    const lh = 270;
+    const lh = 440;
     drawLogo(g, (W - lh * LOGO_ASPECT) / 2, (H - lh) / 2, lh, { tint: '#e9e4cc' });
     g.globalAlpha = 0.18;
     g.fillStyle = '#000000';
