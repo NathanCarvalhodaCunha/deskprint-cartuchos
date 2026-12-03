@@ -967,6 +967,14 @@ address {
   color: var(--c-accent);
 }
 
+/* computador e tablet deitado: o endereço termina antes do botão flutuante do WhatsApp
+   (o botão ocupa os 82px da direita da tela; a folga é calculada a partir da margem do conteúdo) */
+@media (min-width: 861px) and (min-aspect-ratio: 115/100) {
+  .hero__foot {
+    padding-right: max(0px, 108px - max(var(--gutter), (100vw - var(--max)) / 2));
+  }
+}
+
 /* estados iniciais da abertura (só com JS) */
 .js .hero [data-intro] {
   opacity: 0;

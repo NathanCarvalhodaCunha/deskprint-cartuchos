@@ -147,13 +147,14 @@ function halftone(g, { cx, cy, radius, angle, spacing, maxR, color, falloff }) {
   g.restore();
 }
 
-/** Página de teste impressa que sai da impressora. */
-export function drawPaper(canvas) {
+/** Página de teste impressa que sai da impressora (scale < 1: textura menor, mesmo desenho). */
+export function drawPaper(canvas, scale = 1) {
   const W = 1024;
   const H = 1448;
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
   const g = canvas.getContext('2d');
+  g.setTransform(scale, 0, 0, scale, 0, 0);
   const M = 88;
 
   g.fillStyle = '#f5f7f9';
@@ -530,6 +531,104 @@ export function bottleLabel(letter, name, color) {
     g.fillText('DESK PRINT', W / 2 - 300, 140);
     g.textAlign = 'left';
   }
+  return c;
+}
+
+/** O dP "estampado" numa cor só (só as partes brancas do monograma), com fundo transparente. */
+export function markPrintTexture(color = '#2492c8', h = 360) {
+  const c = makeCanvas(Math.round(h * LOGO_ASPECT) + 8, h + 8);
+  const g = c.getContext('2d');
+  drawLogo(g, 4, 4, h, { tint: color });
+  return c;
+}
+
+/** Rótulo da lata de tinta para serigrafia (o centro da textura fica de frente). */
+export function inkCanLabel(color = '#2492c8') {
+  const W = 1024;
+  const H = 160;
+  const c = makeCanvas(W, H);
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.fillRect(0, 10, W, 3);
+  g.fillRect(0, H - 13, W, 3);
+  // dP + "TINTA" centralizados na frente da lata
+  g.font = `800 80px ${FONT_DISPLAY}`;
+  const tw = g.measureText('TINTA').width;
+  const lh = 64;
+  const lw = (LOGO_W || LOGO) ? lh * LOGO_ASPECT : 0;
+  const gap = lw ? 20 : 0;
+  let x = (W - (lw + gap + tw)) / 2;
+  if (drawLogo(g, x, 30, lh, { tint: '#ffffff' })) x += lw + gap;
+  g.fillStyle = '#ffffff';
+  g.fillText('TINTA', x, 94);
+  g.font = `700 21px ${FONT_DISPLAY}`;
+  setSpacing(g, 6);
+  g.textAlign = 'center';
+  g.fillText('SERIGRAFIA', W / 2, 130);
+  setSpacing(g, 0);
+  g.textAlign = 'left';
+  return c;
+}
+
+/** Painel do multímetro: visor, seletor e bornes. */
+export function multimeterFace() {
+  const W = 300;
+  const H = 480;
+  const c = makeCanvas(W, H);
+  const g = c.getContext('2d');
+  g.fillStyle = '#24272c';
+  g.fillRect(0, 0, W, H);
+  // visor de cristal líquido
+  g.fillStyle = '#a7b9a4';
+  roundRect(g, 26, 26, 248, 122, 10);
+  g.fill();
+  g.fillStyle = '#1c231b';
+  g.textAlign = 'right';
+  g.font = `700 84px ${FONT_DISPLAY}`;
+  g.fillText('5.02', 232, 118);
+  g.font = `800 28px ${FONT_DISPLAY}`;
+  g.fillText('V', 262, 118);
+  // escalas em volta do seletor
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#d9dde2';
+  g.font = `700 19px ${FONT_DISPLAY}`;
+  [
+    ['OFF', -90],
+    ['V~', -38],
+    ['V', 8],
+    ['mA', 52],
+    ['A', 128],
+    ['Ω', 172],
+    ['))', 218],
+  ].forEach(([t, a]) => {
+    const r = (a * Math.PI) / 180;
+    g.fillText(t, 150 + Math.cos(r) * 112, 290 + Math.sin(r) * 104);
+  });
+  g.strokeStyle = '#444951';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(150, 290, 80, 0, Math.PI * 2);
+  g.stroke();
+  // bornes das pontas de prova
+  [
+    ['#d8403a', 70],
+    ['#0d0e10', 150],
+    ['#0d0e10', 230],
+  ].forEach(([col, x]) => {
+    g.fillStyle = '#3a3e45';
+    g.beginPath();
+    g.arc(x, 438, 22, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(x, 438, 15, 0, Math.PI * 2);
+    g.fill();
+  });
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
   return c;
 }
 

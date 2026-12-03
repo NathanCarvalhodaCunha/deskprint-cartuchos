@@ -90,6 +90,10 @@ const backdropFragment = /* glsl */ `
     float lum = dot(col, vec3(0.333));
     col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) * (0.0005 + lum * 0.045);
     gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+    // sem pós-processamento (celular) o tom e o espaço de cor são aplicados aqui;
+    // com o pós-processamento (render target) estes trechos não fazem nada
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -98,11 +102,14 @@ const backdropFragment = /* glsl */ `
  * ({ left, right, top, bottom, stacked }), medida no layout real da página.
  */
 export function createHeroScene(canvas, { quality = 'high', reduced = false, freeArea = null } = {}) {
+  // celular/aparelho fraco: sem pós-processamento, sem sombra projetada, sem verniz (clearcoat),
+  // menos luzes e resolução menor — a abertura fica leve sem mudar a cena
+  const low = quality === 'low';
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: low, // no computador o antisserrilhado vem do pós-processamento
       alpha: false,
       stencil: false,
       powerPreference: 'high-performance',
@@ -111,13 +118,12 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
     return null;
   }
 
-  const low = quality === 'low';
-  const maxDpr = low ? 1.5 : 1.75;
+  const maxDpr = low ? 1.25 : 1.75;
   let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !low;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(0x151618, 1);
 
@@ -157,11 +163,13 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor);
+  if (!low) scene.add(floor);
 
   /* ---------- impressora ---------- */
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const paperCanvas = drawPaper(makeCanvas(1024, 1448));
+  // no celular a folha aparece pequena: textura com metade da resolução (4x menos para desenhar e enviar)
+  const paperScale = low ? 0.5 : 1;
+  const paperCanvas = drawPaper(makeCanvas(1024, 1448), paperScale);
   const paperTex = toTexture(paperCanvas, { anisotropy });
   const screenCanvas = makeCanvas(SCREEN_W, SCREEN_H);
   drawScreen(screenCanvas, 'off');
@@ -170,6 +178,16 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   const brandTex = toTexture(brandCanvas, { anisotropy });
 
   const printer = buildPrinter({ paperMap: paperTex, screenMap: screenTex, brandMap: brandTex });
+  if (low) {
+    // o verniz (clearcoat) dobra o cálculo de luz de cada pixel: fora no celular
+    printer.root.traverse((o) => {
+      [].concat(o.material || []).forEach((m) => {
+        if (m.isMeshPhysicalMaterial) m.clearcoat = 0;
+      });
+      o.castShadow = false;
+      o.receiveShadow = false;
+    });
+  }
   const M = printer.materials;
   const inkMats = printer.refs.inkMaterials || [];
   const inkBase = inkMats.map((m) => m.emissiveIntensity);
@@ -221,7 +239,7 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   const key = new THREE.DirectionalLight(0xfff4e8, 0);
   key.position.set(-5, 9, 6);
   key.target.position.set(0, 0.6, 0.4);
-  key.castShadow = true;
+  key.castShadow = !low;
   const sm = low ? 1024 : 2048;
   key.shadow.mapSize.set(sm, sm);
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 });
@@ -247,25 +265,28 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   const mouseLight = new THREE.PointLight(0xffffff, 0, 16, 1.6);
   scene.add(mouseLight);
 
+  // luzinhas locais da saída do papel e do painel: só no computador (cada luz pesa em todos os pixels)
   const slotLight = new THREE.PointLight(0xfff1df, 0, 4, 2);
   slotLight.position.set(0, 0.85, 2.15);
-  printer.root.add(slotLight);
+  if (!low) printer.root.add(slotLight);
 
   const panelLight = new THREE.PointLight(0xdff0ff, 0, 2.6, 2);
   panelLight.position.set(-1.4, 1.75, 1.7);
-  printer.root.add(panelLight);
+  if (!low) printer.root.add(panelLight);
 
   /* ---------- partículas (desligadas: visual menos "ficção científica") ---------- */
   const particles = createParticles({ count: 1 });
 
-  /* ---------- pós-processamento ---------- */
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: low ? 2 : 4 });
-  const composer = new EffectComposer(renderer, rt);
-  composer.addPass(new RenderPass(scene, camera));
-  // brilho bem contido: só a tela e os LEDs ganham um halo discreto
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.4, 1.0);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  /* ---------- pós-processamento (só no computador) ---------- */
+  let composer = null;
+  if (!low) {
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    // brilho bem contido: só a tela e os LEDs ganham um halo discreto
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.4, 1.0));
+    composer.addPass(new OutputPass());
+  }
 
   /* ---------- estado controlado pela linha do tempo ---------- */
   const state = {
@@ -329,15 +350,25 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
     return L;
   }
 
+  let sizedAs = '';
+  let canvasTop = 0;
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
     width = w;
     height = h;
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
-    composer.setPixelRatio(dpr);
-    composer.setSize(w, h);
+    canvasTop = canvas.getBoundingClientRect().top + window.scrollY;
+    // só realoca os buffers quando o tamanho muda de verdade (o texto ao lado também chama resize)
+    const sig = `${w}x${h}@${dpr}`;
+    if (sig !== sizedAs) {
+      sizedAs = sig;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+      if (composer) {
+        composer.setPixelRatio(dpr);
+        composer.setSize(w, h);
+      }
+    }
     camera.aspect = w / h;
     layout = computeLayout();
     backdropMat.uniforms.uAspect.value = w / h;
@@ -367,16 +398,38 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   let lastPaper = -1;
 
   function updateScreen(pp) {
-    const pct = Math.round(pp * 100);
+    // a barra de progresso da tela é redesenhada a cada 1% (a cada 4% no celular: menos envios de textura)
+    const pct = low ? Math.round(pp * 25) * 4 : Math.round(pp * 100);
     const sig = screenMode === 'print' ? `print:${pct}` : screenMode;
     if (sig === screenDrawn) return;
     screenDrawn = sig;
-    drawScreen(screenCanvas, screenMode, pp);
+    drawScreen(screenCanvas, screenMode, low ? pct / 100 : pp);
     screenTex.needsUpdate = true;
   }
 
+  // shaders compilados em paralelo (quando o navegador permite) antes do primeiro quadro:
+  // o primeiro desenho não trava a página
+  let compiled = false;
+  // no computador a cena é desenhada no buffer do pós-processamento: compila já para esse alvo
+  const prevTarget = renderer.getRenderTarget();
+  if (composer) renderer.setRenderTarget(composer.readBuffer);
+  // (sem a extensão de compilação paralela, compila de uma vez, sem aviso no console)
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  let compiling;
+  try {
+    compiling = parallel ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
+  } catch (err) {
+    compiling = Promise.resolve();
+  }
+  const ready = compiling
+    .catch(() => {})
+    .then(() => {
+      compiled = true;
+    });
+  renderer.setRenderTarget(prevTarget);
+
   function frame(time, dt) {
-    if (!active || !layout) return;
+    if (!active || !layout || !compiled) return;
     dt = Math.min(dt, 0.05);
     elapsed += dt;
     const t = elapsed;
@@ -390,9 +443,8 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
     pointer.x = damp(pointer.x, reduced ? 0 : pointer.tx, 3.2, dt);
     pointer.y = damp(pointer.y, reduced ? 0 : pointer.ty, 3.2, dt);
 
-    // rolagem da página (0 no topo → 1 quando o hero sai da tela)
-    const rect = canvas.getBoundingClientRect();
-    const scrollT = reduced ? 0 : clamp01(-rect.top / Math.max(1, rect.height));
+    // rolagem da página (0 no topo → 1 quando o hero sai da tela); sem ler o layout a cada quadro
+    const scrollT = reduced ? 0 : clamp01((window.scrollY - canvasTop) / Math.max(1, height));
 
     // câmera: dolly de entrada + deslocamento do quadro (centro → direita)
     const L = layout;
@@ -465,12 +517,13 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
     backdropMat.uniforms.uIntensity.value = 0.3 * S.reveal + 0.7 * S.key;
     backdropMat.uniforms.uTime.value = t;
 
-    composer.render(dt);
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
 
-    // qualidade adaptativa: reduz a resolução se o quadro ficar pesado
+    // qualidade adaptativa: reduz a resolução se o quadro ficar pesado (no celular, decide mais cedo)
     frameTimes += dt;
     frameCount++;
-    if (frameCount >= 90) {
+    if (frameCount >= (low ? 30 : 90)) {
       const avg = frameTimes / frameCount;
       frameTimes = 0;
       frameCount = 0;
@@ -482,7 +535,7 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
   }
 
   function redrawTextures() {
-    drawPaper(paperCanvas);
+    drawPaper(paperCanvas, paperScale);
     paperTex.needsUpdate = true;
     const fresh = brandTexture('DESK PRINT');
     brandCanvas.getContext('2d').clearRect(0, 0, brandCanvas.width, brandCanvas.height);
@@ -497,6 +550,7 @@ export function createHeroScene(canvas, { quality = 'high', reduced = false, fre
 
   return {
     state,
+    ready,
     setScreen,
     frame,
     resize,
