@@ -1,5 +1,7 @@
 # Desk Print Cartuchos — landing page
 
+**No ar:** https://deskprintcartuchos.vercel.app
+
 Site da Desk Print Cartuchos (Rua José Alvim, 456 — Centro, Atibaia/SP): impressoras, cartuchos, toners,
 tintas, serigrafia, recarga e assistência técnica.
 
