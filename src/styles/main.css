@@ -281,6 +281,65 @@ address {
   transition: transform 0.35s var(--ease);
 }
 
+/* WhatsApp: o verde do app, com texto escuro para ter contraste */
+.btn--wa {
+  background: #25d366;
+  color: #062b14;
+  box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.8);
+}
+
+.btn--wa:hover {
+  background: #3be07c;
+}
+
+.icon--fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.icon--wa {
+  color: #25d366;
+}
+
+/* botão flutuante do WhatsApp (computador e tablet deitado) */
+.wa-float {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.7);
+  transition:
+    transform 0.3s var(--ease),
+    opacity 0.3s var(--ease);
+}
+
+.wa-float .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.wa-float:hover {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.wa-float:active {
+  transform: scale(0.96);
+}
+
+/* some quando os botões de WhatsApp da própria página estão à vista */
+.wa-float.is-hidden {
+  opacity: 0;
+  transform: translateY(12px) scale(0.9);
+  pointer-events: none;
+}
+
 .btn:hover .btn__arrow {
   transform: translateX(3px);
 }
@@ -402,6 +461,12 @@ address {
 
 .header__progress {
   display: none;
+}
+
+.header__ctas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .header__progress span {
@@ -1765,6 +1830,23 @@ address {
    RESPONSIVO
    ========================================================= */
 
+/* cabeçalho: com o WhatsApp, o botão do telefone só aparece em telas largas */
+@media (max-width: 1180px) {
+  .header__cta {
+    display: none;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1100px) {
+  .nav__link {
+    padding: 0 10px;
+  }
+
+  .logo__img {
+    height: 40px;
+  }
+}
+
 /* tablet deitado e notebook pequeno (tela larga): coluna de texto mais estreita,
    para a impressora (à direita) não ficar por cima do título */
 @media (min-width: 861px) and (max-width: 1279px) and (min-aspect-ratio: 115/100) {
@@ -1889,7 +1971,8 @@ address {
   }
 
   .nav,
-  .header__cta {
+  .header__ctas,
+  .wa-float {
     display: none;
   }
 
@@ -1943,8 +2026,8 @@ address {
     bottom: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom));
     background: rgba(21, 22, 24, 0.94);
     border-top: 1px solid var(--c-line);
@@ -1965,7 +2048,10 @@ address {
 
   .actionbar .btn {
     --h: 50px;
-    padding: 0 12px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.02em;
   }
 }
 
