@@ -603,11 +603,12 @@ address {
   transform: rotate(-45deg);
 }
 
-/* menu mobile: gaveta que desliza da direita (do lado do botão), sobre um fundo escurecido */
+/* menu mobile: gaveta que desliza da direita para a esquerda, POR CIMA do cabeçalho (logo),
+   sobre um fundo escurecido */
 .mmenu {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 70;
   background: rgba(8, 9, 10, 0.62);
   opacity: 0;
   transition: opacity 0.45s var(--ease);
@@ -626,12 +627,11 @@ address {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(80vw, 360px);
+  width: min(82vw, 360px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  padding: calc(var(--header-h) + 24px) 28px calc(28px + env(safe-area-inset-bottom));
+  gap: 20px;
+  padding: 0 var(--gutter) calc(28px + env(safe-area-inset-bottom)) 28px;
   overflow-y: auto;
   background: var(--c-bg-2);
   border-left: 1px solid var(--c-line);
@@ -642,6 +642,55 @@ address {
 
 .mmenu.is-open .mmenu__panel {
   transform: none;
+}
+
+/* topo da gaveta: o dP e o botão de fechar, no mesmo lugar das três barrinhas */
+.mmenu__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-h);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.mmenu__mark {
+  display: block;
+  width: auto;
+  height: 36px;
+}
+
+.mmenu__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  transition:
+    background-color 0.3s var(--ease),
+    box-shadow 0.3s var(--ease),
+    transform 0.45s var(--ease);
+}
+
+.mmenu__close .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+.mmenu__close:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mmenu__close:hover {
+    transform: rotate(90deg);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  }
 }
 
 .mmenu__list {
@@ -693,6 +742,7 @@ address {
 }
 
 .mmenu__foot {
+  margin-top: auto;
   display: grid;
   gap: 14px;
   color: var(--c-ink-2);

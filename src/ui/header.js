@@ -66,7 +66,10 @@ export function initHeader() {
   const open = () => {
     clearTimeout(closeTimer);
     menu.hidden = false;
-    requestAnimationFrame(() => menu.classList.add('is-open'));
+    // força o navegador a desenhar a gaveta fora da tela (à direita) antes de animar,
+    // senão ela aparece de uma vez, sem deslizar
+    void menu.offsetWidth;
+    menu.classList.add('is-open');
     toggle.setAttribute('aria-expanded', 'true');
     label.textContent = 'Fechar menu';
     document.documentElement.style.overflow = 'hidden';
@@ -85,6 +88,8 @@ export function initHeader() {
   };
   toggle.addEventListener('click', () => (isOpen() ? close() : open()));
   menu.querySelectorAll('[data-menu-link]').forEach((a) => a.addEventListener('click', () => close(false)));
+  // botão de fechar dentro da gaveta (ela fica por cima do cabeçalho)
+  menu.querySelector('[data-menu-close]')?.addEventListener('click', () => close());
   // tocar no fundo escurecido (fora da gaveta) fecha o menu
   menu.addEventListener('click', (e) => {
     if (e.target === menu) close();
