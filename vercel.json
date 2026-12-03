@@ -1,9 +1,9 @@
 {
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "deskprint-cartuchos.vercel.app" }],
-      "destination": "https://deskprintcartuchos.vercel.app/:path*",
+      "destination": "https://deskprintcartuchos.vercel.app/$1",
       "permanent": true
     }
   ]
