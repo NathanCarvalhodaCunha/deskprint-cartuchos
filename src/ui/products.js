@@ -29,22 +29,42 @@ export function initProducts({ reduced, quality }) {
     item.querySelector('.pitem__btn').addEventListener('click', () => select(i));
   });
 
-  // a vitrine 3D só carrega quando a seção se aproxima
+  // A vitrine 3D carrega quando a seção se aproxima E depois da abertura do topo
+  // (as duas cenas 3D juntas pesariam no celular). Nunca espera mais de 8 s pela abertura.
+  let near = false;
+  let introOver = !!window.__dpIntroDone;
+  let started = false;
+  const load = async () => {
+    try {
+      // os rótulos dos produtos levam o logo da loja: espera ele carregar
+      const [{ createProductViewer }] = await Promise.all([import('../three/productScene.js'), loadLogo()]);
+      viewer = createProductViewer(canvas, { reduced, quality, initial: items[current].dataset.product });
+      if (!viewer) frame.classList.add('no-webgl');
+    } catch (err) {
+      console.warn('[viewer]', err);
+      frame.classList.add('no-webgl');
+    }
+  };
+  const start = () => {
+    if (started || !near || !introOver) return;
+    started = true;
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1200 });
+    else setTimeout(load, 150);
+  };
+  const finishIntro = () => {
+    introOver = true;
+    start();
+  };
+  window.addEventListener('dp:intro-done', finishIntro, { once: true });
+  setTimeout(finishIntro, 8000);
   const io = new IntersectionObserver(
-    async (entries) => {
+    (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      try {
-        // os rótulos dos produtos levam o logo da loja: espera ele carregar
-        const [{ createProductViewer }] = await Promise.all([import('../three/productScene.js'), loadLogo()]);
-        viewer = createProductViewer(canvas, { reduced, quality, initial: items[current].dataset.product });
-        if (!viewer) frame.classList.add('no-webgl');
-      } catch (err) {
-        console.warn('[viewer]', err);
-        frame.classList.add('no-webgl');
-      }
+      near = true;
+      start();
     },
-    { rootMargin: '700px 0px' },
+    { rootMargin: '400px 0px' },
   );
   io.observe(frame);
 }

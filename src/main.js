@@ -28,7 +28,9 @@ function detectQuality() {
   const small = Math.min(window.screen.width, window.screen.height) < 820;
   return cores < 4 || memory < 4 || (coarse && small) ? 'low' : 'high';
 }
-const quality = detectQuality();
+// Só em desenvolvimento: ?quality=low|high força o nível (para comparar o custo da cena).
+const forceQuality = import.meta.env.DEV && new URLSearchParams(location.search).get('quality');
+const quality = forceQuality === 'low' || forceQuality === 'high' ? forceQuality : detectQuality();
 
 /** A quebra das linhas e os textos desenhados no 3D dependem das fontes carregadas. */
 function waitFonts(timeout = 1800) {
@@ -232,13 +234,25 @@ function calmIntro() {
 const startedBelow = window.scrollY > window.innerHeight * 0.35;
 let intro = null;
 
+/** A vitrine de produtos (o outro 3D) só carrega depois da abertura: nada disputa o celular com ela. */
+const introDone = () => {
+  window.__dpIntroDone = true;
+  window.dispatchEvent(new Event('dp:intro-done'));
+};
+
 if (late || startedBelow) {
   showFinal();
   settle();
+  introDone();
 } else if (hero) {
-  hero.renderOnce(); // compila os shaders antes de a animação começar
   intro = reduced ? calmIntro() : fullIntro();
-  requestAnimationFrame(() => intro.play());
+  // a abertura começa com os shaders compilados e as texturas (fontes + logo) prontas,
+  // para não travar no meio — e nunca espera mais que 1,5 s
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  Promise.race([Promise.all([hero.ready, texturesReady]), wait(1500)]).then(() => {
+    hero.renderOnce();
+    requestAnimationFrame(() => intro.play());
+  });
 
   // Qualquer interação acelera o restante da abertura: nada de esperar.
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
@@ -257,11 +271,13 @@ if (late || startedBelow) {
     events.forEach((type) => window.removeEventListener(type, hurry));
     window.removeEventListener('scroll', onScroll);
     settle();
+    introDone();
   });
 } else {
   // Sem WebGL: ilustração estática e só a entrada do texto.
   setStatus('ready');
   fontsReady.then(() => (reduced ? calmText(gsap.timeline(), 0.1) : heroTextTimeline().delay(0.15)));
+  introDone();
 }
 
 // Só em desenvolvimento: refazer a abertura (pausada) para inspecionar cada fase.

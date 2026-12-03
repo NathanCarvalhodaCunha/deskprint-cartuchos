@@ -151,6 +151,18 @@ export function createProductViewer(canvas, { reduced = false, quality = 'high',
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('lostpointercapture', end);
+  // só no desenvolvimento: fixar o ângulo da vitrine para conferir os modelos
+  if (import.meta.env.DEV)
+    window.__pv = {
+      freeze(r) {
+        rotY = r;
+        vel = 0;
+        idle = -1e9;
+      },
+      release() {
+        idle = 10;
+      },
+    };
 
   /* ---------- tamanho e visibilidade ---------- */
   let width = 1;
